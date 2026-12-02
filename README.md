@@ -205,4 +205,4 @@ The GitHub Actions workflow runs the tests on Linux and Windows. Preserve the da
 
 ## License
 
-[MIT](LICENSE).
+Original project material is licensed under the [GNU General Public License, version 3 only](LICENSE) (GPL-3.0-only). See the [copyright notice and scope](COPYRIGHT.md).

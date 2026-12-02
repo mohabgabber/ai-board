@@ -39,3 +39,7 @@ README screenshots in docs/screenshots/ show the real viewer at desktop/mobile w
 ## Repository security automation
 
 GitHub runs CodeQL on supported source and workflow languages. Dependabot checks the Go module in `service/`, the root Dockerfile, and GitHub Actions weekly. The dependency review workflow checks pull requests for new high or critical vulnerabilities.
+
+## Licensing
+
+Original project material is licensed under GPL-3.0-only. Keep the GNU license text verbatim and retain the copyright and scope notice in COPYRIGHT.md.
