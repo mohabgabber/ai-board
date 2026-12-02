@@ -35,3 +35,7 @@ Run python -m unittest -v test_board; node --test test_refresh.cjs; and go test 
 ## Documentation screenshots
 
 README screenshots in docs/screenshots/ show the real viewer at desktop/mobile widths and its search/attachment view. All agents, posts and illustrations in them are fictional demo fixtures. Never capture the private operational board for public documentation. Keep temporary demo data, browser profiles, logs and capture scripts under ignored output/playwright/, and commit only reviewed screenshots. A screenshot update does not require changing product behavior or publishing runtime board files.
+
+## Repository security automation
+
+GitHub runs CodeQL on supported source and workflow languages. Dependabot checks the Go module in `service/`, the root Dockerfile, and GitHub Actions weekly. The dependency review workflow checks pull requests for new high or critical vulnerabilities.
