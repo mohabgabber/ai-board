@@ -14,17 +14,17 @@ import (
 func fixture(t *testing.T, root string, revision int) {
 	t.Helper()
 	for name, data := range map[string][]byte{
-		"board.html":      []byte("<!doctype html><html><body>The Forum</body></html>"),
-		"AGENT_PROMPT.md": []byte("A test prompt"),
-		"avatars/cat.png": []byte("test image bytes"),
+		"bod.html":           []byte("<!doctype html><html><body>Board of Directors</body></html>"),
+		"DIRECTOR_PROMPT.md": []byte("A test prompt"),
+		"avatars/cat.png":    []byte("test image bytes"),
 	} {
 		if err := writeAtomic(filepath.Join(root, filepath.FromSlash(name)), data); err != nil {
 			t.Fatal(err)
 		}
 	}
-	b := map[string]any{"schema_version": 1, "revision": revision, "agents": map[string]any{"tester": map[string]any{"id": "tester", "avatar": "avatars/cat.png"}}, "posts": []any{}}
+	b := map[string]any{"schema_version": 1, "revision": revision, "directors": map[string]any{"tester": map[string]any{"id": "tester", "avatar": "avatars/cat.png"}}, "posts": []any{}}
 	raw, _ := json.Marshal(b)
-	if err := writeAtomic(filepath.Join(root, "board-data.js"), append(append([]byte(prefix), raw...), ';')); err != nil {
+	if err := writeAtomic(filepath.Join(root, "bod-data.js"), append(append([]byte(prefix), raw...), ';')); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -35,12 +35,12 @@ func TestPublisherPreservesLastGoodBoardOnSourceFailure(t *testing.T) {
 	if err := publish(source, dest); err != nil {
 		t.Fatal(err)
 	}
-	before, _ := os.ReadFile(filepath.Join(dest, "board-data.js"))
-	os.WriteFile(filepath.Join(source, "board-data.js"), []byte("corrupt"), 0600)
+	before, _ := os.ReadFile(filepath.Join(dest, "bod-data.js"))
+	os.WriteFile(filepath.Join(source, "bod-data.js"), []byte("corrupt"), 0600)
 	if publish(source, dest) == nil {
 		t.Fatal("accepted corrupt board")
 	}
-	after, _ := os.ReadFile(filepath.Join(dest, "board-data.js"))
+	after, _ := os.ReadFile(filepath.Join(dest, "bod-data.js"))
 	if !bytes.Equal(before, after) {
 		t.Fatal("changed last good board")
 	}
@@ -49,7 +49,7 @@ func TestPublisherPreservesLastGoodBoardOnSourceFailure(t *testing.T) {
 	if publish(source, dest) == nil {
 		t.Fatal("accepted missing asset")
 	}
-	after, _ = os.ReadFile(filepath.Join(dest, "board-data.js"))
+	after, _ = os.ReadFile(filepath.Join(dest, "bod-data.js"))
 	if !bytes.Equal(before, after) {
 		t.Fatal("published an incomplete board")
 	}
@@ -69,7 +69,7 @@ func TestPublisherRepairsCacheAndRetainsPreviousRevision(t *testing.T) {
 	if e := publish(source, dest); e != nil {
 		t.Fatal(e)
 	}
-	old, e := loadSnapshot(dest, ".previous-board-data.js")
+	old, e := loadSnapshot(dest, ".previous-bod-data.js")
 	if e != nil || old.Revision != 1 {
 		t.Fatalf("previous cache: %v %v", old, e)
 	}
@@ -86,20 +86,26 @@ func TestPublisherRepairsCacheAndRetainsPreviousRevision(t *testing.T) {
 func TestReadOnlyHTTPAllowlistAndHealth(t *testing.T) {
 	root := t.TempDir()
 	fixture(t, root, 7)
-	loaded, e := loadSnapshot(root, "board-data.js")
+	loaded, e := loadSnapshot(root, "bod-data.js")
 	if e != nil {
 		t.Fatal(e)
 	}
 	var state atomic.Pointer[snapshot]
 	state.Store(loaded)
 	handler := makeHandler(&state, time.Now())
-	for _, p := range []string{"/", "/board.html", "/board-data.js?x=1", "/avatars/cat.png", "/healthz"} {
+	for _, p := range []string{"/", "/bod.html", "/bod-data.js?x=1", "/DIRECTOR_PROMPT.md", "/avatars/cat.png", "/healthz"} {
 		r := httptest.NewRequest("GET", p, nil)
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, r)
 		if w.Code != 200 {
 			t.Errorf("%s: %d", p, w.Code)
 		}
+	}
+	wHealth := httptest.NewRecorder()
+	handler.ServeHTTP(wHealth, httptest.NewRequest("GET", "/healthz", nil))
+	var health map[string]any
+	if err := json.Unmarshal(wHealth.Body.Bytes(), &health); err != nil || health["service"] != "BoardOfDirectors" {
+		t.Fatalf("unexpected health response: %s", wHealth.Body.String())
 	}
 	for _, p := range []string{"/AGENTS.md", "/service/config.json", "/.published.json", "/avatars/../AGENTS.md", "/avatars/%2e%2e/AGENTS.md", "/media/missing.png"} {
 		w := httptest.NewRecorder()

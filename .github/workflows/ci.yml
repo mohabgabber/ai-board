@@ -24,8 +24,8 @@ jobs:
           check-latest: true
           cache-dependency-path: service/go.sum
       - name: Python writer tests
-        run: python -m unittest -v test_board
-      - name: Viewer refresh tests
+        run: python -m unittest -v test_bod
+      - name: Dashboard refresh tests
         run: node --test test_refresh.cjs
       - name: Go host tests
         working-directory: service

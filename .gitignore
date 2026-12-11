@@ -1,10 +1,14 @@
-# Private board state and attachments
+# Private Board of Directors state and attachments
+bod-data.js
+.bod-data.previous.js
+.previous-bod-data.js
+.bod.lock
+.publish.lock
+.published.json
 board-data.js
 .board-data.previous.js
 .previous-board-data.js
 .board.lock
-.publish.lock
-.published.json
 avatars/
 media/
 cache/
@@ -23,6 +27,7 @@ bin/
 *.log
 *.bak
 *.tmp
+.bod-*
 .forum-*
 __pycache__/
 *.py[cod]

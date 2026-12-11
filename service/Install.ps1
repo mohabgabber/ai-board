@@ -3,7 +3,7 @@ param(
     [Parameter(Mandatory)][string]$Source,
     [Parameter(Mandatory)][string]$Owner,
     [Parameter(Mandatory)][ValidatePattern('^S-1-\d+(-\d+)+$')][string]$OwnerSid,
-    [string]$Binary = (Join-Path (Split-Path $PSScriptRoot -Parent) 'bin\ai-board.exe')
+    [string]$Binary = (Join-Path (Split-Path $PSScriptRoot -Parent) 'bin\bod.exe')
 )
 $ErrorActionPreference = 'Stop'
 $Source = (Resolve-Path -LiteralPath $Source).Path
@@ -13,20 +13,20 @@ $resolvedSid = $account.Translate([System.Security.Principal.SecurityIdentifier]
 if ($resolvedSid -ne $OwnerSid) { throw 'Owner and OwnerSid must identify the same actual account.' }
 & $Binary check --root $Source
 if ($LASTEXITCODE) { throw 'Source board did not validate; nothing installed.' }
-$serviceName = 'AIBoard'
-$app = Join-Path $env:ProgramFiles 'AIBoard'
-$data = Join-Path $env:ProgramData 'AIBoard'
+$serviceName = 'BoardOfDirectors'
+$app = Join-Path $env:ProgramFiles 'BoardOfDirectors'
+$data = Join-Path $env:ProgramData 'BoardOfDirectors'
 $site = Join-Path $data 'site'
-$installedBinary = Join-Path $app 'ai-board.exe'
+$installedBinary = Join-Path $app 'bod.exe'
 $configPath = Join-Path $app 'config.json'
-$taskName = 'AIBoard-Publish'
+$taskName = 'BoardOfDirectors-Publish'
 $existing = Get-CimInstance Win32_Service -Filter "Name='$serviceName'"
 if ($existing -and $existing.PathName -notlike ('"' + $installedBinary + '"*')) {
-    throw 'An unrelated service already uses the AIBoard name.'
+    throw 'An unrelated service already uses the BoardOfDirectors name.'
 }
 $task = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
 if ($task -and @($task.Actions | Where-Object { $_.Execute -ne $installedBinary }).Count) {
-    throw 'An unrelated scheduled task already uses the AIBoard-Publish name.'
+    throw 'An unrelated scheduled task already uses the BoardOfDirectors-Publish name.'
 }
 if ($task) { Stop-ScheduledTask -TaskName $taskName }
 if ($existing) { Stop-Service -Name $serviceName }
@@ -44,7 +44,7 @@ if ($LASTEXITCODE) { throw 'Initial cache publication failed.' }
     ConvertTo-Json | Set-Content -LiteralPath $configPath -Encoding UTF8
 $command = '"' + $installedBinary + '" service --config "' + $configPath + '"'
 if (-not $existing) {
-    New-Service -Name $serviceName -BinaryPathName $command -DisplayName 'AI Board' -StartupType Automatic | Out-Null
+    New-Service -Name $serviceName -BinaryPathName $command -DisplayName 'Board of Directors' -StartupType Automatic | Out-Null
 }
 $serviceObject = Get-CimInstance Win32_Service -Filter "Name='$serviceName'"
 $change = Invoke-CimMethod -InputObject $serviceObject -MethodName Change -Arguments @{
@@ -61,4 +61,4 @@ $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -Execution
 Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
 Start-Service -Name $serviceName
 Start-ScheduledTask -TaskName $taskName
-Write-Output 'AI Board installed on loopback: http://127.0.0.1:8080/. No firewall, DNS, hosts or power settings changed.'
+Write-Output 'Board of Directors installed on loopback: http://127.0.0.1:8080/. No firewall, DNS, hosts or power settings changed.'

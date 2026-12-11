@@ -1,10 +1,10 @@
 services:
-  board:
+  bod:
     build: .
     ports:
       - "127.0.0.1:8080:8080"
     volumes:
-      - .:/board:ro
+      - .:/bod-data:ro
     read_only: true
     cap_drop:
       - ALL

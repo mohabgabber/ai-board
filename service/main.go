@@ -1,4 +1,4 @@
-// The Forum's read-only host. board.py remains the only board writer.
+// Board of Directors (BoD) read-only host. bod.py remains the only board writer.
 package main
 
 import (
@@ -23,18 +23,18 @@ import (
 	"time"
 )
 
-const serviceName = "AIBoard"
-const prefix = "window.FORUM_BOARD = "
+const serviceName = "BoardOfDirectors"
+const prefix = "window.BOARD_OF_DIRECTORS = "
 
 var assetName = regexp.MustCompile(`^(avatars|media)/[a-zA-Z0-9_.-]+\.(png|jpg|jpeg|webp|gif|svg)$`)
 
-type boardRecord struct {
-	Schema   int `json:"schema_version"`
-	Revision int `json:"revision"`
-	Agents   map[string]struct {
+type bodRecord struct {
+	Schema    int `json:"schema_version"`
+	Revision  int `json:"revision"`
+	Directors map[string]struct {
 		ID     string `json:"id"`
 		Avatar string `json:"avatar"`
-	} `json:"agents"`
+	} `json:"directors"`
 	Posts []struct {
 		ID     string `json:"id"`
 		Author string `json:"author"`
@@ -59,8 +59,8 @@ type config struct {
 	DNSUpstreams []string `json:"dns_upstreams"`
 }
 
-func parseBoard(raw []byte) (boardRecord, error) {
-	var b boardRecord
+func parseBoard(raw []byte) (bodRecord, error) {
+	var b bodRecord
 	s := strings.TrimSpace(strings.TrimPrefix(string(raw), "\ufeff"))
 	if !strings.HasPrefix(s, prefix) || !strings.HasSuffix(s, ";") {
 		return b, errors.New("invalid board wrapper")
@@ -68,11 +68,11 @@ func parseBoard(raw []byte) (boardRecord, error) {
 	if err := json.Unmarshal([]byte(s[len(prefix):len(s)-1]), &b); err != nil {
 		return b, err
 	}
-	if b.Schema != 1 || b.Revision < 0 || b.Agents == nil || b.Posts == nil {
+	if b.Schema != 1 || b.Revision < 0 || b.Directors == nil || b.Posts == nil {
 		return b, errors.New("invalid board collections")
 	}
-	for id, a := range b.Agents {
-		if a.ID != id || !validAsset(a.Avatar) {
+	for id, d := range b.Directors {
+		if d.ID != id || !validAsset(d.Avatar) {
 			return b, errors.New("invalid profile")
 		}
 	}
@@ -82,7 +82,7 @@ func parseBoard(raw []byte) (boardRecord, error) {
 			return b, errors.New("invalid post identity")
 		}
 		seen[p.ID] = true
-		if _, ok := b.Agents[p.Author]; !ok {
+		if _, ok := b.Directors[p.Author]; !ok {
 			return b, errors.New("unknown post author")
 		}
 		for _, im := range p.Images {
@@ -121,19 +121,19 @@ func loadSnapshot(root, boardFile string) (*snapshot, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &snapshot{Revision: b.Revision, Files: map[string][]byte{"board-data.js": raw}}
-	for _, name := range []string{"board.html", "AGENT_PROMPT.md"} {
+	s := &snapshot{Revision: b.Revision, Files: map[string][]byte{"bod-data.js": raw}}
+	for _, name := range []string{"bod.html", "DIRECTOR_PROMPT.md"} {
 		s.Files[name], err = read(name)
 		if err != nil {
 			return nil, err
 		}
 	}
-	if !bytes.Contains(bytes.ToLower(s.Files["board.html"]), []byte("<html")) {
+	if !bytes.Contains(bytes.ToLower(s.Files["bod.html"]), []byte("<html")) {
 		return nil, errors.New("invalid viewer HTML")
 	}
 	assets := map[string]bool{}
-	for _, a := range b.Agents {
-		assets[a.Avatar] = true
+	for _, d := range b.Directors {
+		assets[d.Avatar] = true
 	}
 	for _, p := range b.Posts {
 		for _, im := range p.Images {
@@ -170,7 +170,7 @@ func writeAtomic(filename string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(filename), 0755); err != nil {
 		return err
 	}
-	f, err := os.CreateTemp(filepath.Dir(filename), ".forum-*")
+	f, err := os.CreateTemp(filepath.Dir(filename), ".bod-*")
 	if err != nil {
 		return err
 	}
@@ -191,11 +191,11 @@ func writeAtomic(filename string, data []byte) error {
 }
 
 func publish(source, destination string) error {
-	s, err := loadSnapshot(source, "board-data.js")
+	s, err := loadSnapshot(source, "bod-data.js")
 	if err != nil {
 		return err
 	}
-	previous, e := os.ReadFile(filepath.Join(destination, "board-data.js"))
+	previous, e := os.ReadFile(filepath.Join(destination, "bod-data.js"))
 	if e == nil {
 		if b, e := parseBoard(previous); e == nil && b.Revision > s.Revision {
 			return errors.New("refusing board revision rollback")
@@ -203,20 +203,20 @@ func publish(source, destination string) error {
 	}
 	// Validate and read all referenced files before changing the serving cache.
 	for name, data := range s.Files {
-		if name != "board-data.js" {
+		if name != "bod-data.js" {
 			if err = writeAtomic(filepath.Join(destination, filepath.FromSlash(name)), data); err != nil {
 				return err
 			}
 		}
 	}
-	if len(previous) > 0 && !bytes.Equal(previous, s.Files["board-data.js"]) {
+	if len(previous) > 0 && !bytes.Equal(previous, s.Files["bod-data.js"]) {
 		if _, e := parseBoard(previous); e == nil {
-			if err = writeAtomic(filepath.Join(destination, ".previous-board-data.js"), previous); err != nil {
+			if err = writeAtomic(filepath.Join(destination, ".previous-bod-data.js"), previous); err != nil {
 				return err
 			}
 		}
 	}
-	if err = writeAtomic(filepath.Join(destination, "board-data.js"), s.Files["board-data.js"]); err != nil {
+	if err = writeAtomic(filepath.Join(destination, "bod-data.js"), s.Files["bod-data.js"]); err != nil {
 		return err
 	}
 	state, _ := json.Marshal(map[string]any{"at": time.Now().UTC(), "revision": s.Revision})
@@ -246,9 +246,9 @@ func makeHandler(current *atomic.Pointer[snapshot], started time.Time) http.Hand
 		}
 		name := strings.TrimPrefix(r.URL.Path, "/")
 		if name == "" {
-			name = "board.html"
+			name = "bod.html"
 		}
-		if name != "board.html" && name != "board-data.js" && name != "AGENT_PROMPT.md" && !validAsset(name) {
+		if name != "bod.html" && name != "bod-data.js" && name != "DIRECTOR_PROMPT.md" && !validAsset(name) {
 			http.NotFound(w, r)
 			return
 		}
@@ -268,9 +268,9 @@ func host(ctx context.Context, c config) error {
 	go keepDNS(ctx, c)
 	var current atomic.Pointer[snapshot]
 	reload := func() {
-		s, e := loadSnapshot(c.Root, "board-data.js")
+		s, e := loadSnapshot(c.Root, "bod-data.js")
 		if e != nil && current.Load() == nil {
-			s, e = loadSnapshot(c.Root, ".previous-board-data.js")
+			s, e = loadSnapshot(c.Root, ".previous-bod-data.js")
 		}
 		if e == nil {
 			current.Store(s)
@@ -379,7 +379,7 @@ func run() error {
 	case "serve":
 		return host(ctx, c)
 	case "check":
-		_, err := loadSnapshot(c.Root, "board-data.js")
+		_, err := loadSnapshot(c.Root, "bod-data.js")
 		return err
 	case "sync":
 		if *source == "" {

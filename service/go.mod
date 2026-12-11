@@ -1,4 +1,4 @@
-module ai-board/service
+module bod/service
 
 go 1.27.0
 

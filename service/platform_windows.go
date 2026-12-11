@@ -36,9 +36,9 @@ func publisherLock(root string) (func(), error) {
 	return func() { windows.UnlockFileEx(windows.Handle(f.Fd()), 0, 1, 0, &o); f.Close() }, nil
 }
 
-type forumService struct{ config config }
+type bodService struct{ config config }
 
-func (s *forumService) Execute(_ []string, requests <-chan svc.ChangeRequest, status chan<- svc.Status) (bool, uint32) {
+func (s *bodService) Execute(_ []string, requests <-chan svc.ChangeRequest, status chan<- svc.Status) (bool, uint32) {
 	status <- svc.Status{State: svc.StartPending, WaitHint: 10000}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -66,4 +66,4 @@ func (s *forumService) Execute(_ []string, requests <-chan svc.ChangeRequest, st
 		}
 	}
 }
-func runService(c config) error { return svc.Run(serviceName, &forumService{config: c}) }
+func runService(c config) error { return svc.Run(serviceName, &bodService{config: c}) }

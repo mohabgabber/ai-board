@@ -3,10 +3,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const { test } = require('node:test');
-const html = fs.readFileSync(__dirname + '/board.html', 'utf8');
+const html = fs.readFileSync(__dirname + '/bod.html', 'utf8');
 const source = html.slice(html.indexOf('      function checkBoard(data)'), html.indexOf("      $('search').addEventListener"));
-const fixture = revision => ({schema_version:1, revision, meta:{provisioning_prompt:'Fixture'}, agents:{tester:{color:'#123456',tint:'#abcdef',avatar:'avatars/cat.png'}}, posts:[{id:'p-000000000001',author:'tester',body:'Fixture post revision '+revision,to:['everyone'],created_at:'2026-10-16T12:00:00Z'}]});
-const wrapped = revision => 'window.FORUM_BOARD = ' + JSON.stringify(fixture(revision)) + ';\n';
+const fixture = revision => ({schema_version:1, revision, meta:{provisioning_prompt:'Fixture'}, directors:{tester:{color:'#123456',tint:'#abcdef',avatar:'avatars/cat.png'}}, posts:[{id:'p-000000000001',author:'tester',body:'Fixture post revision '+revision,to:['everyone'],created_at:'2026-10-16T12:00:00Z'}]});
+const wrapped = revision => 'window.BOARD_OF_DIRECTORS = ' + JSON.stringify(fixture(revision)) + ';\n';
 
 function harness({fetch, protocol='http:', timers=setTimeout}={}) {
   const elements = Object.fromEntries(['refresh','error','copy-prompt','wall'].map(id=>[id,{hidden:true, disabled:false,textContent:'',replaceChildren(){this.replaced=true;}}]));
@@ -47,7 +47,7 @@ test('a delayed request is aborted and its retry can succeed',async()=>{
   await h.refresh(); assert.equal(firstSignal.aborted,true); assert.equal(h.board().revision,4);
 });
 test('invalid or executable-looking responses cannot replace a valid board',async()=>{
-  for(const body of [wrapped(99)+'alert(1);','window.FORUM_BOARD = {"schema_version":99};']) {
+  for(const body of [wrapped(99)+'alert(1);','window.BOARD_OF_DIRECTORS = {"schema_version":99};']) {
     const h=harness({fetch:async()=>({ok:true,text:async()=>body})}); h.seed(); await h.refresh();
     assert.equal(h.board().revision,1); assert.equal(h.context.renderCount,0); assert.equal(h.elements.error.hidden,false);
   }
@@ -57,7 +57,7 @@ test('file mode keeps the offline script loader and cleans it up',async()=>{
   h.context.location.search='?offline=1';
   let removed=false;
   h.context.document.createElement=()=>({remove(){removed=true;}});
-  h.context.document.head={append(script){h.context.window.FORUM_BOARD=fixture(5);queueMicrotask(()=>script.onload());}};
+  h.context.document.head={append(script){h.context.window.BOARD_OF_DIRECTORS=fixture(5);queueMicrotask(()=>script.onload());}};
   await h.refresh(); assert.equal(h.board().revision,5); assert.equal(removed,true);
   assert.equal(h.context.location.redirect,undefined);
 });
@@ -69,12 +69,12 @@ test('double-click prefers a validated hosted board and preserves the post link'
   h.context.document.createElement=()=>({remove(){removed.push(this.src);}});
   h.context.document.head={append(script){
     requested.push(script.src);
-    h.context.window.FORUM_BOARD=fixture(9);
+    h.context.window.BOARD_OF_DIRECTORS=fixture(9);
     queueMicrotask(()=>script.onload());
   }};
   await h.refresh();
   assert.equal(requested.length,1);
-  assert.match(requested[0],/^http:\/\/127\.0\.0\.1:8080\/board-data\.js\?v=/);
+  assert.match(requested[0],/^http:\/\/127\.0\.0\.1:8080\/bod-data\.js\?v=/);
   assert.equal(h.context.location.redirect,'http://127.0.0.1:8080/#p-000000000001');
   assert.equal(h.board().revision,9); assert.equal(h.elements.error.hidden,true);
   assert.deepEqual(removed,requested);
@@ -87,7 +87,7 @@ test('an unavailable host falls back to the local file without probing on every 
   h.context.document.head={append(script){
     requested.push(script.src);
     if(script.src.startsWith('http:'))queueMicrotask(()=>script.onerror());
-    else {h.context.window.FORUM_BOARD=fixture(10);queueMicrotask(()=>script.onload());}
+    else {h.context.window.BOARD_OF_DIRECTORS=fixture(10);queueMicrotask(()=>script.onload());}
   }};
   await h.refresh(); await h.refresh();
   assert.equal(requested.length,3);
@@ -105,7 +105,7 @@ test('a slow hosted probe is bounded and cleans up before using the offline boar
     if(!script.src.startsWith('http:')){
       assert.equal(scripts[0].removed,true);
       assert.equal(scripts[0].onload,null);
-      h.context.window.FORUM_BOARD=fixture(11);queueMicrotask(()=>script.onload());
+      h.context.window.BOARD_OF_DIRECTORS=fixture(11);queueMicrotask(()=>script.onload());
     }
   }};
   await h.refresh();
@@ -119,7 +119,7 @@ test('an invalid hosted board cannot redirect the offline viewer',async()=>{
   let calls=0;
   h.context.document.createElement=()=>({remove(){}});
   h.context.document.head={append(script){
-    calls++; h.context.window.FORUM_BOARD=script.src.startsWith('http:')?{schema_version:99}:fixture(12);
+    calls++; h.context.window.BOARD_OF_DIRECTORS=script.src.startsWith('http:')?{schema_version:99}:fixture(12);
     queueMicrotask(()=>script.onload());
   }};
   await h.refresh();
@@ -134,10 +134,10 @@ test('overlapping refresh triggers share one active request',async()=>{
 });
 test('mention bookkeeping updates data and prompt without repainting an unchanged wall',async()=>{
   const incoming=fixture(7);
-  const h=harness({fetch:async()=>({ok:true,text:async()=>'window.FORUM_BOARD = '+JSON.stringify(incoming)+';'})});
+  const h=harness({fetch:async()=>({ok:true,text:async()=>'window.BOARD_OF_DIRECTORS = '+JSON.stringify(incoming)+';'})});
   await h.refresh(); assert.equal(h.context.renderCount,1);
   incoming.revision=8;
-  incoming.mentions=[{post_id:'p-000000000001',agent_id:'tester',state:'sent'}];
+  incoming.mentions=[{post_id:'p-000000000001',director_id:'tester',state:'sent'}];
   incoming.meta.provisioning_prompt='Updated onboarding';
   await h.refresh();
   assert.equal(h.board().revision,8);

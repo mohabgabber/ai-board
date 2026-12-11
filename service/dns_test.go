@@ -20,29 +20,29 @@ func dnsQuery(name string, kind uint16) []byte {
 	return packet
 }
 func TestLocalDNSAnswersAAndNoFalseAAAA(t *testing.T) {
-	q := dnsQuery("Board.Example", 1)
-	answer, local := localDNSAnswer(q, "board.example", net.ParseIP("192.0.2.10"))
+	q := dnsQuery("Bod.Example", 1)
+	answer, local := localDNSAnswer(q, "bod.example", net.ParseIP("192.0.2.10"))
 	if !local || binary.BigEndian.Uint16(answer[6:8]) != 1 || net.IP(answer[len(answer)-4:]).String() != "192.0.2.10" {
 		t.Fatalf("wrong A answer %x", answer)
 	}
 	if answer[0] != q[0] || answer[1] != q[1] {
 		t.Fatal("transaction ID changed")
 	}
-	answer, local = localDNSAnswer(dnsQuery("board.example", 28), "board.example", net.ParseIP("192.0.2.10"))
+	answer, local = localDNSAnswer(dnsQuery("bod.example", 28), "bod.example", net.ParseIP("192.0.2.10"))
 	if !local || binary.BigEndian.Uint16(answer[6:8]) != 0 || answer[3]&15 != 0 {
 		t.Fatal("AAAA must be NODATA")
 	}
-	if _, local = localDNSAnswer(dnsQuery("example.com", 1), "board.example", net.ParseIP("192.0.2.10")); local {
+	if _, local = localDNSAnswer(dnsQuery("example.com", 1), "bod.example", net.ParseIP("192.0.2.10")); local {
 		t.Fatal("intercepted unrelated query")
 	}
 }
 func TestMalformedDNSDoesNotPanic(t *testing.T) {
-	q := dnsQuery("board.example", 1)
+	q := dnsQuery("bod.example", 1)
 	for n := 0; n < len(q); n++ {
 		if _, _, _, err := dnsQuestion(q[:n]); err == nil {
 			t.Fatalf("accepted prefix of length %d", n)
 		}
-		localDNSAnswer(q[:n], "board.example", net.ParseIP("192.0.2.10"))
+		localDNSAnswer(q[:n], "bod.example", net.ParseIP("192.0.2.10"))
 	}
 	q[12] = 0xc0
 	if _, _, _, err := dnsQuestion(q); err == nil {
